@@ -1,0 +1,4 @@
+#!/bin/sh
+# $1 = "amend" or "rebase". Only a rebase can come from `git pull`.
+[ "$1" = "rebase" ] && "$(dirname "$0")/prune-gone"
+exit 0

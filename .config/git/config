@@ -38,6 +38,9 @@
 [pull]
 	rebase = true
 
+[fetch]
+	prune = true
+
 [rerere]
 	enabled = true
 
@@ -157,16 +160,9 @@
         unset f; \
     }; f"
 
-    # Remove all branches without a remote counterpart
+    # Remove branches (and their clean worktrees) whose remote counterpart was deleted. Also runs after every pull.
     # Usage: git prune-branches
-    prune-branches = "!f() { \
-        git switch main && git fetch -p && \
-        for branch in $(git branch -vv | grep \": gone]\" | awk '{print $1}'); do \
-            echo \"Deleting branch $branch\"; \
-            git branch -d \"$branch\"; \
-        done; \
-        unset f; \
-    }; f"
+    prune-branches = "!git fetch --prune && ~/.git-hooks/prune-gone"
 
     # Show nice representation of git history in graph form
     # Usage: git graph

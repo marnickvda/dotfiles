@@ -1,0 +1,32 @@
+#!/bin/sh
+# Deletes local branches whose upstream was deleted on the remote, and removes their worktree when it is clean.
+# Branches that never had an upstream are kept, and so are branches with changes that are not in the remote's default
+# branch (merge-tree, so squash merges count as merged). Run `git fetch --prune` first so git knows which upstreams are gone.
+
+toplevel=$(cd "$(git rev-parse --show-toplevel)" && pwd -P)
+
+git for-each-ref --format='%(refname:short) %(upstream:track)' refs/heads | while read -r branch track; do
+  [ "$track" = "[gone]" ] || continue
+
+  remote=$(git config "branch.$branch.remote")
+  base=$(git rev-parse -q --verify "refs/remotes/$remote/HEAD" || git rev-parse -q --verify "refs/remotes/$remote/main")
+  if [ -z "$base" ] || [ "$(git merge-tree --write-tree "$base" "$branch" 2>/dev/null)" != "$(git rev-parse "$base^{tree}")" ]; then
+    echo "prune-gone: kept $branch (has changes that are not in $remote's default branch)"
+    continue
+  fi
+
+  worktree=$(git worktree list --porcelain | awk -v ref="branch refs/heads/$branch" '/^worktree /{p=substr($0,10)} $0==ref{print p}')
+  if [ -n "$worktree" ]; then
+    if [ "$(cd "$worktree" && pwd -P)" = "$toplevel" ]; then
+      echo "prune-gone: kept $branch (checked out here)"
+      continue
+    fi
+    if ! git worktree remove "$worktree" 2>/dev/null; then
+      echo "prune-gone: kept $branch (worktree has changes or is locked: $worktree)"
+      continue
+    fi
+    echo "prune-gone: removed worktree $worktree"
+  fi
+
+  git branch -D "$branch" | sed 's/^/prune-gone: /'
+done
